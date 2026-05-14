@@ -1,0 +1,219 @@
+% ============================================================
+% Sections 1-3: Introduction, Data Pipeline, Basic Factors & IC
+% ============================================================
+
+\section{引言}
+\label{sec:introduction}
+
+股份回购（Share Buyback）是上市公司利用自有资金在公开市场购回自身发行在外股票的行为。在成熟资本市场中，回购被视为公司管理层向市场传递信号的重要手段之一。经典理论与实证研究表明，当公司认为自身股价被低估时，管理层倾向于启动回购计划，以利用内部信息优势为现有股东创造价值~\cite{comment1985signaling}。香港作为亚洲重要的国际金融中心，其上市公司回购活动近年来日趋活跃，尤其是在市场低迷或波动加剧时期，回购公告数量显著攀升。
+
+本文围绕香港恒生综合指数（HSCI）成份股在2015年至2025年间的回购行为，系统性地构建回购因子并检验其对未来收益的预测能力。研究采用信息系数（Information Coefficient, IC）方法，即每日横截面上因子值与下期收益之间的Spearman秩相关系数，以评估各因子在横截面上区分股票未来收益的能力。IC的计算框架如下：
+
+\begin{equation}
+\text{IC}_t = \rho_{\text{Spearman}}\left(\mathbf{F}_t, \mathbf{R}_{t+1}\right)
+\label{eq:ic}
+\end{equation}
+
+其中 $\mathbf{F}_t$ 为 $t$ 日所有股票的因子值向量，$\mathbf{R}_{t+1}$ 为对应股票 $t+1$ 期的收益向量，$\rho_{\text{Spearman}}$ 为Spearman秩相关系数。
+
+本文旨在回答以下三个核心研究问题：
+
+\begin{enumerate}
+    \item 港股回购金额是否能够预测恒生综合指数成份股的横截面收益？
+    \item 港交所回购相关公告事件是否蕴含可交易的增量信息？
+    \item 基于回购事件的策略收益能否被常见的风险因子所解释？
+\end{enumerate}
+
+其中问题（1）是本文的出发点——如果市场未能完全消化回购活动所传递的价值信号，那么基于回购金额构造的多空组合应当能够产生显著的Alpha。问题（2）进一步将分析视角从回购"量"扩展到回购"事"，检验不同公告类型（执行、披露、授权、完成等）对股价的差异化影响。问题（3）则通过经典因子模型（如Fama-French三因子/五因子模型）对策略收益进行归因，以判断事件驱动收益究竟是源于风险补偿还是市场非有效性。
+
+\clearpage
+
+\section{数据与处理}
+\label{sec:data}
+
+本节详述从原始数据获取到最终面板数据构建的完整流程，涵盖\texttt{code/data\_1.ipynb}至\texttt{code/data\_4.ipynb}四个数据处理笔记本的全过程。
+
+\subsection{原始数据获取}
+\label{sec:data_scraping}
+
+港股回购数据通过Selenium自动化工具从东方财富网（eastmoney.com）批量抓取。东方财富网提供了港股上市公司每日回购明细的公开页面，涵盖回购数量、价格区间及总金额等关键字段。抓取工作覆盖2015年1月2日至2026年2月4日期间的全部交易日，共计1259页数据，获取原始记录约63\,000条。原始数据包含以下9个字段：
+
+\begin{table}[htbp]
+\centering
+\caption{原始数据字段说明}
+\label{tab:raw_fields}
+\begin{tabular}{cl}
+\toprule
+字段名称 & 说明 \\
+\midrule
+股票代码 & 港股交易代码（如 00001） \\
+股票名称 & 上市公司中文名称 \\
+回购数量 & 当日回购股份数量 \\
+最高回购价 & 当日回购操作的最高成交价格 \\
+最低回购价 & 当日回购操作的最低成交价格 \\
+平均回购价 & 当日回购操作的加权平均价格 \\
+回购总额 & 当日回购支付的总金额 \\
+日期 & 回购发生的交易日 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+原始数据输出为 \texttt{raw.csv}，共约63\,187条记录，是后续清洗与建模的基础。
+
+\subsection{数据清洗与HSCI筛选}
+\label{sec:data_cleaning}
+
+原始数据需经过以下关键清洗步骤后方可用于分析：
+
+\begin{enumerate}
+    \item \textbf{万单位转换}：东方财富网的部分金额字段以"万"（万港元）为单位，需乘以10\,000转换为标准港元单位。
+    \item \textbf{股票代码标准化}：将所有股票代码统一为4位数字、大写字母加\texttt{.HK}后缀的格式（如\texttt{00001} $\rightarrow$ \texttt{0001.HK}），以便与其他数据源匹配。
+    \item \textbf{HSCI成份股筛选}：加载恒生综合指数（HSCI）的历史成份股列表（约1126只独特股票，近200万条成员记录），仅保留回购记录中属于HSCI成份股的部分。
+\end{enumerate}
+
+清洗后剩余有效记录42\,287条（原始63\,187条），损失约33\%的记录，主要源于非HSCI成份股的回购记录被剔除。输出文件为 \texttt{em\_buyback\_filtered.csv}。
+
+\subsection{面板数据构建}
+\label{sec:panel}
+
+为进行因子测试，需构建包含价格、回购、市值等多维度信息的日频面板数据。本节合并以下五个数据源：
+
+\begin{itemize}
+    \item 日频OHLCV价格数据（\texttt{hk\_price.csv}，593\,MB），含 \texttt{sid}、\texttt{date}、\texttt{AdjClose}、\texttt{close}、\texttt{open}、\texttt{high}、\texttt{low}、\texttt{volume}、\texttt{amount}、\texttt{turnover} 等字段。
+    \item 股息率数据（\texttt{hk\_dividendyield.h5}，6\,MB），多索引HDF5格式。
+    \item 回购金额数据（清洗后的 \texttt{em\_buyback\_filtered.csv}）。
+    \item 市值数据（\texttt{hk\_mktcap\_long.csv}，238\,MB），含 \texttt{stock}、\texttt{date}、\texttt{mkt\_cap\_ard}。
+    \item 流通股数数据（\texttt{hk\_shares.h5}，177\,MB），多索引HDF5格式，含 \texttt{total}。
+\end{itemize}
+
+数据合并流程采用 \texttt{normalize\_ticker()} 函数统一股票代码格式，经 \texttt{preprocess\_df()} 进行字段重命名与数据类型转换，最终通过 \texttt{filter\_hsci()} 限定至HSCI成份股且时间范围为2015年1月1日之后。
+
+合并后的面板数据包含1\,301\,865行、994只股票，输出为 \texttt{panel.csv}（117\,MB），是后续因子构建的统一数据基础。
+
+\subsection{事件分类}
+\label{sec:event_classification}
+
+港交所（HKEX）要求上市公司通过披露易（HKEXnews）发布各类公告，其中与回购相关的公告涵盖执行披露、次日披露、授权、完成、取消等多种类型。本节从港交所公告数据中提取与回购相关的公告，并按照业务含义进行多级分类。
+
+首先加载约130万条港交所公司公告，与HSCI成份股在（日期，股票代码）维度进行交叉匹配，筛选含"回购"等关键词的公告，获得80\,887条候选公告。经去重后得到33\,096条唯一公告记录。
+
+公告标题同时包含中英文关键词（如"翌日披露""Next-Day Disclosure""回购报告""Share Buyback"等），本文据此构建了一套七类别优先级分类体系，每个（股票，日期）对仅赋予一个主要类别：
+
+\begin{table}[htbp]
+\centering
+\caption{回购公告分类体系}
+\label{tab:event_types}
+\begin{tabular}{lrl}
+\toprule
+事件类型 & 数量 & 说明 \\
+\midrule
+execution & 35\,531 & 实际股份回购执行 \\
+nextday    & 30\,069 & 次日披露申报 \\
+completion & 222    & 回购计划完成 \\
+mandate    & 4\,506 & 董事会授权/一般授权 \\
+corporate\_action & 338 & 要约文件、清洗豁免等 \\
+cancellation & 40   & 已回购股份注销 \\
+irrelevant & 1\,928 & 债券回购、CB、限制性股票、A股 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+其中 \texttt{execution}（执行）和 \texttt{nextday}（次日披露）合计占全部回购相关公告的约84\%，是两类最主要的公告类型。\texttt{mandate}（授权公告）反映公司获得股东授权后的回购意愿，具有一定前瞻信息含量。\texttt{irrelevant} 类别涵盖债券回购、可转债、限制性股票及A股回购等与港股普通股回购无关的杂项。
+
+分类结果输出为两个文件：\texttt{data\_with\_event\_type.csv}（每行一个事件类型，148\,MB）和 \texttt{data\_with\_event\_bools.csv}（7列布尔标志，216\,MB），后者便于在面板数据中以哑变量形式直接进行回归分析。
+
+\clearpage
+
+\section{基础因子构建与IC分析}
+\label{sec:basic_factors}
+
+本节基于面板数据构造基本的回购因子，并通过信息系数（IC）检验各因子的预测能力。分析框架来自 \texttt{code/factor\_1.ipynb}。
+
+\subsection{因子定义}
+\label{sec:factor_def}
+
+本文构造以下五类基础回购因子：
+
+\begin{itemize}
+    \item \textbf{滚动累积回购金额}：以252个交易日（约1年）为窗口，对每日回购金额进行滚动求和，得到 \texttt{buyback\_1y}。同时构造504天（\texttt{buyback\_2y}）和756天（\texttt{buyback\_3y}）窗口作为对照。缺失回购日期的观测值以0填充。
+    \item \textbf{回购收益率（Buyback Yield）}：滚动回购金额除以当日市值，度量公司相对于其规模的回购力度：$\text{bb\_yield} = \frac{\text{buyback\_amount}}{\text{market\_cap}}$。
+    \item \textbf{每股回购金额（Buyback Per Share）}：滚动回购金额除以调整收盘价，度量每股层面的回购强度：$\text{bb\_share} = \frac{\text{buyback\_amount}}{\text{AdjClose}}$。
+\end{itemize}
+
+回购金额的滚动求和操作通过 \texttt{groupby} 按股票分组后以 \texttt{rolling} 窗口函数实现：
+
+\begin{lstlisting}[language=Python]
+df["buyback_1y"] = df.groupby("ticker")["buyback_amount_filled"].transform(
+    lambda s: s.rolling(window=252, min_periods=1).sum()
+)
+\end{lstlisting}
+
+\subsection{样本筛选}
+\label{sec:factor_filtering}
+
+为保证因子测试的可靠性，对面板数据进行以下筛选：
+
+\begin{enumerate}
+    \item \textbf{流动性筛选}：按年化交易金额排序，仅保留流动性排名前20\%的股票，以确保因子暴露具有实际可交易性。
+    \item \textbf{覆盖度筛选}：进一步筛选回购覆盖权重排序前80\%且数据行数超过100行的股票，以保证因子估计的统计稳定性。
+\end{enumerate}
+
+经过上述筛选，最终样本包含23只股票、约30\,000行观测值。值得注意的是，计算基于收盘价与流通股数得到的市值代理变量（\texttt{close $\times$ shares\_total}）覆盖率达99.5\%，远优于原始市值字段的27.9\%，因此在后续分析中采用这一衍生市值指标。
+
+\subsection{IC结果}
+\label{sec:ic_results}
+
+各基础因子的IC统计量如表\ref{tab:ic_results}所示。IC为每日横截面上因子值与下一期收益的Spearman秩相关系数。
+
+\begin{table}[htbp]
+\centering
+\caption{基础因子IC统计结果}
+\label{tab:ic_results}
+\begin{tabular}{lrrrr}
+\toprule
+因子 & IC均值 & IC标准差 & t统计量 & 观测日数（N） \\
+\midrule
+buyback\_1y  & 0.0103 & 0.3564 & 1.49 & 2628 \\
+buyback\_2y  & 0.0099 & 0.3475 & 1.45 & 2628 \\
+bb\_share\_1y & 0.0082 & 0.3600 & 1.16 & 2628 \\
+bb\_yield\_1y & 0.0075 & 0.3486 & 1.10 & 2628 \\
+buyback\_3y  & 0.0066 & 0.3461 & 0.98 & 2628 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+从IC结果中可以提炼以下关键发现：
+
+\begin{enumerate}
+    \item \textbf{一年期滚动累积回购金额（buyback\_1y）是最优单因子}：其IC均值最高（0.0103），t统计量达1.49，虽未达到传统统计显著性阈值（$\pm1.96$），但在因子研究语境中已属正向信号。
+    \item \textbf{因子预测能力随窗口延长递减}：从1年（0.0103）到2年（0.0099）再到3年（0.0066），IC均值单调递减。这表明回购信号的时效性较强——较近期的回购行为比较早期的回购行为包含更多关于未来收益的信息，与市场逐步吸收信息的逻辑一致。
+    \item \textbf{标准化后的因子表现略逊于原始金额}：经市值或价格标准化后的因子（\texttt{bb\_yield\_1y}、\texttt{bb\_share\_1y}）IC均值低于原始滚动累积金额。一个可能的原因是市值标准化引入了分母噪声——市值的日频波动削弱了回购信号本身的纯度。
+    \item \textbf{IC标准差较大（约0.35）}：所有因子的IC日度标准差均接近0.35，表明因子预测能力在不同交易日之间存在较大波动，这也是t统计量不够显著的主要原因。
+\end{enumerate}
+
+\subsection{IC计算逻辑}
+\label{sec:ic_code}
+
+IC的计算采用每日横截面Spearman秩相关方法。具体而言，在每个交易日，计算所有股票因子值与下一期收益之间的秩相关系数，得到该日的IC值。汇总全部交易日的IC序列后，计算均值、标准差及t统计量。核心计算逻辑如下：
+
+\begin{lstlisting}[language=Python]
+def calc_ic(panel, factor_col, ret_col):
+    """Daily cross-sectional Spearman IC."""
+    ic = panel.groupby("date").apply(
+        lambda x: x[factor_col].corr(x[ret_col], method="spearman")
+    )
+    return ic
+
+def ic_stats(ic):
+    """IC summary statistics."""
+    return {
+        "mean": ic.mean(),
+        "std": ic.std(),
+        "t_stat": ic.mean() / ic.std() * np.sqrt(len(ic)),
+        "N": len(ic),
+    }
+\end{lstlisting}
+
+该方法的优势在于：（1）Spearman秩相关系数对异常值不敏感，适合金融数据的厚尾分布特征；（2）每日计算IC生成时序序列，便于后续进行统计推断和时间序列分析（如IC的时序自相关、波动率聚类等）。
+
+\clearpage

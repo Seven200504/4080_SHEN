@@ -1,0 +1,199 @@
+% ============================================================
+% 港股回购事件驱动策略研究 — 主文件
+% 编译: xelatex main.tex && xelatex main.tex
+% ============================================================
+\documentclass[12pt,a4paper]{ctexart}
+
+% ── 页面布局 ──
+\usepackage[top=2.5cm, bottom=2.5cm, left=2.8cm, right=2.8cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+% ── 数学与符号 ──
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{bm}
+
+% ── 图表 ──
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+
+% ── 代码环境 ──
+\usepackage{listings}
+\usepackage{xcolor}
+\lstset{
+    basicstyle=\small\ttfamily,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!5},
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    tabsize=4,
+    language=Python,
+}
+
+% ── 超链接与引用 ──
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+% ── 标题与页眉 ──
+\usepackage{fancyhdr}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small 港股回购因子与事件驱动策略研究}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── 图表编号 ──
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\numberwithin{equation}{section}
+
+% ── 标题格式 ──
+\ctexset{
+    section/format = \Large\bfseries,
+    subsection/format = \large\bfseries,
+    subsubsection/format = \normalsize\bfseries,
+}
+
+% ── 参考文献格式 ──
+\usepackage[numbers,sort&compress]{natbib}
+
+\begin{document}
+
+% ============================================================
+% 标题页
+% ============================================================
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+
+{\Huge\bfseries 港股回购事件的预测能力与策略研究\par}
+\vspace{1cm}
+{\LARGE 基于恒生综合指数成份股的回购因子构建、\par 事件分类与策略回测\par}
+
+\vspace{2cm}
+{\large 研究期间：2015年1月 — 2025年9月\par}
+\vspace{0.5cm}
+{\large 数据来源：东方财富网、香港交易所、恒生指数公司\par}
+
+\vfill
+{\large \today \par}
+\vspace{1cm}
+\end{titlepage}
+
+% ============================================================
+% 摘要
+% ============================================================
+\begin{abstract}
+\noindent
+本文系统性地研究了香港上市公司回购行为对股票横截面收益的预测能力，研究样本为恒生综合指数（HSCI）成份股在2015年1月至2025年9月期间的日度数据。研究分为两个层面：在因子层面，构建了基于滚动累计回购金额、回购收益、每股回购等指标的多维因子体系，并通过winsorization、log变换、横截面排序、事件交互等增强手段检验因子的信息系数（IC）；在策略层面，基于港交所回购公告的七类事件分类（执行、翌日披露、完成、授权、公司行动、注销、非相关），构建了事件驱动的买入持有策略，并以CAPM、Fama-French风格因子模型对策略收益进行归因。
+
+研究发现：（1）基础回购因子具有微弱但正向的横截面预测能力，1年累计回购金额的IC均值为0.0103（t = 1.49）；（2）将回购金额与事件虚拟变量交互后，因子预测能力显著提升，IC均值达到0.022—0.023（t $>$ 2.5），约为基础因子的两倍；（3）基于执行公告的5日持有期策略产生约4.2\%的年化Alpha（2因子模型），但统计显著性较弱（Newey-West t = 1.25）；（4）策略Alpha具有高度年度波动性，在2015—2017年和2020—2021年表现强劲，但在2022年出现大幅回撤；（5）隔夜跳空对策略收益有显著贡献，但即使在剔除隔夜跳空的可执行版本（收盘价入场）中，策略仍产生正向收益。总体而言，回购事件蕴含可交易的增量信息，但其Alpha的统计稳健性和跨期稳定性仍存在局限。
+
+\vspace{1em}
+\noindent\textbf{关键词：} 股份回购；事件驱动策略；信息系数；因子模型；恒生综合指数；港股市场
+
+\vspace{1em}
+\noindent\textbf{JEL分类：} G12, G14, G15
+\end{abstract}
+
+\newpage
+
+% ============================================================
+% 目录
+% ============================================================
+\tableofcontents
+\newpage
+
+% ============================================================
+% 正文
+% ============================================================
+
+% ---- Sections 1-3 ----
+\input{sections/sec_1_3.tex}
+
+\newpage
+
+% ---- Sections 4-5 ----
+\input{sections/sec_4_5.tex}
+
+\newpage
+
+% ---- Sections 6-7 ----
+\input{sections/sec_6_7.tex}
+
+\newpage
+
+% ============================================================
+% 参考文献
+% ============================================================
+\begin{thebibliography}{99}
+
+\bibitem{comment1985signaling}
+Comment, R., \& Jarrell, G. A. (1991).
+The relative signalling power of Dutch-auction and fixed-price self-tender offers and open-market share repurchases.
+\textit{Journal of Finance}, 46(4), 1243--1271.
+
+\bibitem{fama1992cross}
+Fama, E. F., \& French, K. R. (1992).
+The cross-section of expected stock returns.
+\textit{Journal of Finance}, 47(2), 427--465.
+
+\bibitem{grinblatt2000does}
+Grinblatt, M., \& Keloharju, M. (2000).
+The investment behavior and performance of various investor types: A study of Finland's unique data set.
+\textit{Journal of Financial Economics}, 55(1), 43--67.
+
+\bibitem{pastor2003stock}
+P\'{a}stor, L., \& Stambaugh, R. F. (2003).
+Liquidity risk and expected stock returns.
+\textit{Journal of Political Economy}, 111(3), 642--685.
+
+\bibitem{stephens1998actual}
+Stephens, C. P., \& Weisbach, M. S. (1998).
+Actual share reacquisitions in open-market repurchase programs.
+\textit{Journal of Finance}, 53(1), 313--333.
+
+\bibitem{ikenberry1995market}
+Ikenberry, D., Lakonishok, J., \& Vermaelen, T. (1995).
+Market underreaction to open market share repurchases.
+\textit{Journal of Financial Economics}, 39(2-3), 181--208.
+
+\bibitem{chan2007share}
+Chan, K., Ikenberry, D., \& Lee, I. (2007).
+Do managers time the market? Evidence from open-market share repurchases.
+\textit{Journal of Banking \& Finance}, 31(9), 2673--2694.
+
+\bibitem{zhang2016research}
+张峥, 刘力. (2006). 中国上市公司股份回购的动机与市场效应研究.
+\textit{经济研究}, (4), 28--40.
+
+\bibitem{li2019repurchase}
+李常青, 魏志华, 吴世农. (2019). 中国上市公司股份回购的信号传递效应研究.
+\textit{金融研究}, (4), 71--88.
+
+\bibitem{newyork1987simple}
+Newey, W. K., \& West, K. D. (1987).
+A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix.
+\textit{Econometrica}, 55(3), 703--708.
+
+\bibitem{carhart1997persistence}
+Carhart, M. M. (1997).
+On persistence in mutual fund performance.
+\textit{Journal of Finance}, 52(1), 57--82.
+
+\bibitem{fama2015five}
+Fama, E. F., \& French, K. R. (2015).
+A five-factor asset pricing model.
+\textit{Journal of Financial Economics}, 116(1), 1--22.
+
+\end{thebibliography}
+
+\end{document}
